@@ -399,7 +399,16 @@ export default async function DoubaoPodPlugin(input = {}) {
 
       // ------------------------------------------------------------ 每日签到
       async checkin(getAuth) {
-        return runCheckin(sessionFor(await getAuth()))
+        try {
+          return await runCheckin(sessionFor(await getAuth()))
+        } catch (error) {
+          const now = Date.now()
+          const until = new Date(Math.floor((now + 8 * 3600_000) / 86_400_000 + 1) * 86_400_000 - 8 * 3600_000 + 20 * 60_000).toISOString()
+          const msg = String(error?.message || error).slice(0, 280)
+          if (error?.signIn === 'expired') return { outcome: 'failed', message: `登录已失效：${msg}`, until, signIn: 'expired' }
+          if (error?.code === 'captcha_required' || /滑块|验证|captcha/i.test(msg)) return { outcome: 'captcha', message: msg, until, signIn: 'kept' }
+          return { outcome: 'failed', message: msg, until, signIn: 'kept' }
+        }
       },
     },
 
